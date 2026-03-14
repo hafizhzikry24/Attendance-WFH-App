@@ -163,7 +163,7 @@ const EmployeesPage: React.FC = () => {
                     <table className="w-full">
                         <thead>
                             <tr className="bg-gray-800/50">
-                                {['#', 'Name', 'Email', 'Department', 'Position', 'Role', 'Joined', 'Actions'].map(h => (
+                                {['#', 'Name', 'Email', 'Department', 'Position', 'Joined', 'Actions'].map(h => (
                                     <th key={h} className="px-5 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">{h}</th>
                                 ))}
                             </tr>
@@ -183,11 +183,6 @@ const EmployeesPage: React.FC = () => {
                                     <td className="px-5 py-4 text-sm text-gray-300">{emp.email}</td>
                                     <td className="px-5 py-4 text-sm text-gray-400">{emp.department || '—'}</td>
                                     <td className="px-5 py-4 text-sm text-gray-400">{emp.position || '—'}</td>
-                                    <td className="px-5 py-4">
-                                        <span className="badge bg-indigo-500/15 text-indigo-400">
-                                            Employee
-                                        </span>
-                                    </td>
                                     <td className="px-5 py-4 text-sm text-gray-500">
                                         {new Date(emp.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}
                                     </td>

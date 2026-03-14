@@ -6,10 +6,13 @@ import { join } from 'path';
 import { Employee } from './employees/employee.entity';
 import { Attendance } from './attendances/attendance.entity';
 import { User } from './users/user.entity';
+import { AttendanceShift } from './attendance-shifts/attendance-shift.entity';
+import { ShiftAttendanceEmployee } from './attendance-shifts/shift-attendance-employee.entity';
 import { EmployeesModule } from './employees/employees.module';
 import { AttendancesModule } from './attendances/attendances.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { AttendanceShiftsModule } from './attendance-shifts/attendance-shifts.module';
 
 @Module({
   imports: [
@@ -23,7 +26,7 @@ import { UsersModule } from './users/users.module';
         username: config.get<string>('DB_USERNAME', 'root'),
         password: config.get<string>('DB_PASSWORD', ''),
         database: config.get<string>('DB_NAME', 'attendance-wfh-app'),
-        entities: [User, Employee, Attendance],
+        entities: [User, Employee, Attendance, AttendanceShift, ShiftAttendanceEmployee],
         synchronize: true,
         charset: 'utf8mb4',
       }),
@@ -37,6 +40,7 @@ import { UsersModule } from './users/users.module';
     EmployeesModule,
     AttendancesModule,
     AuthModule,
+    AttendanceShiftsModule,
   ],
 })
 export class AppModule { }

@@ -1,8 +1,9 @@
 import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Like } from 'typeorm';
+import { Repository, Like, DataSource } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Employee } from './employee.entity';
+import { ShiftAttendanceEmployee } from '../attendance-shifts/shift-attendance-employee.entity';
 import { CreateEmployeeDto } from './dto/create-employee.dto';
 import { UpdateEmployeeDto } from './dto/update-employee.dto';
 import { EmployeeSearchDto } from '../common/dto/pagination.dto';
@@ -13,6 +14,9 @@ export class EmployeesService {
     constructor(
         @InjectRepository(Employee)
         private readonly employeesRepository: Repository<Employee>,
+        @InjectRepository(ShiftAttendanceEmployee)
+        private readonly shiftAttendanceEmployeeRepository: Repository<ShiftAttendanceEmployee>,
+        private readonly dataSource: DataSource,
     ) { }
 
     /**
@@ -126,7 +130,18 @@ export class EmployeesService {
     async remove(id: number): Promise<{ message: string }> {
         const employee = await this.employeesRepository.findOne({ where: { id } });
         if (!employee) throw new NotFoundException(`Employee #${id} not found`);
-        await this.employeesRepository.softRemove(employee);
+        
+        // Use transaction to prevent race conditions
+        await this.dataSource.transaction(async manager => {
+            // Remove all shift assignments for this employee first
+            await manager.delete(ShiftAttendanceEmployee, {
+                employee_id: id
+            });
+            
+            // Then soft delete employee
+            await manager.softRemove(employee);
+        });
+        
         return { message: `Employee #${id} deleted` };
     }
 }

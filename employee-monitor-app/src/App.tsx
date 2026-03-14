@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import EmployeesPage from './pages/EmployeesPage';
+import AttendanceShiftsPage from './pages/AttendanceShiftsPage';
 import AttendancesPage from './pages/AttendancesPage';
 import Layout from './components/Layout';
 import { User } from './types/user';
@@ -30,6 +31,10 @@ const App: React.FC = () => {
                 <Route
                     path="/employees"
                     element={isAuth && user ? <Layout><EmployeesPage /></Layout> : <Navigate to="/" replace />}
+                />
+                <Route
+                    path="/attendance-shifts"
+                    element={isAuth && user ? <Layout><AttendanceShiftsPage /></Layout> : <Navigate to="/" replace />}
                 />
                 <Route
                     path="/attendances"

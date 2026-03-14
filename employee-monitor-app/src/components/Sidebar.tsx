@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { Users, Calendar, LogOut } from 'lucide-react';
+import { Users, Calendar, Clock, LogOut } from 'lucide-react';
 import { User } from '../types/user';
 
 interface SidebarProps {
@@ -16,6 +16,11 @@ const Sidebar: React.FC<SidebarProps> = ({ employee, onLogout }) => {
             title: 'Employees',
             path: '/employees',
             icon: <Users className="w-5 h-5" />,
+        },
+        {
+            title: 'Attendance Shifts',
+            path: '/attendance-shifts',
+            icon: <Clock className="w-5 h-5" />,
         },
         {
             title: 'Attendances',
