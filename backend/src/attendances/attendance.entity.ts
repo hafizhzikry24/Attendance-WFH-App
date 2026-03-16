@@ -1,0 +1,53 @@
+import {
+    Entity,
+    PrimaryGeneratedColumn,
+    Column,
+    CreateDateColumn,
+    UpdateDateColumn,
+    DeleteDateColumn,
+    ManyToOne,
+    JoinColumn,
+    Index,
+} from 'typeorm';
+import { Employee } from '../employees/employee.entity';
+
+@Entity('attendances')
+export class Attendance {
+    @PrimaryGeneratedColumn('increment')
+    id: number;
+
+    /**
+     * Employee who created this attendance record
+     */
+    @ManyToOne(() => Employee, { eager: true, nullable: true })
+    @JoinColumn({ name: 'employee_id' })
+    employee: Employee;
+
+    /**
+     * Employee ID (for backward compatibility)
+     */
+    @Column({ name: 'employee_id', nullable: true })
+    @Index()
+    employee_id: number;
+
+    @Column({ type: 'timestamp' })
+    check_in_time: Date;
+
+    @Column({ nullable: true, length: 255 })
+    photo_path: string;
+
+    @Column({ nullable: true, type: 'text' })
+    notes: string;
+
+    @Column({ nullable: true, length: 50 })
+    status: string;
+
+    @CreateDateColumn()
+    created_at: Date;
+
+    @UpdateDateColumn()
+    updated_at: Date;
+
+    @DeleteDateColumn()
+    deleted_at: Date;
+}
