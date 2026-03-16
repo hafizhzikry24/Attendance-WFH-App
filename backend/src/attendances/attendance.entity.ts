@@ -33,6 +33,18 @@ export class Attendance {
     @Column({ type: 'timestamp' })
     check_in_time: Date;
 
+    @Column({ type: 'timestamp', nullable: true })
+    check_out_time: Date;
+
+    @Column({ type: 'decimal', precision: 10, scale: 8, nullable: true })
+    latitude: number;
+
+    @Column({ type: 'decimal', precision: 11, scale: 8, nullable: true })
+    longitude: number;
+
+    @Column({ type: 'text', nullable: true })
+    address: string;
+
     @Column({ nullable: true, length: 255 })
     photo_path: string;
 

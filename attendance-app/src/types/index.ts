@@ -1,0 +1,34 @@
+export interface Employee {
+    id: number;
+    name: string;
+    email: string;
+    phone?: string;
+    department?: string;
+    position?: string;
+    created_at: string;
+}
+
+export interface Attendance {
+    id: number;
+    employee_id: number;
+    employee: Employee;
+    check_in_time: string;
+    check_out_time: string | null;
+    latitude: number | null;
+    longitude: number | null;
+    address: string | null;
+    photo_path: string | null;
+    notes: string | null;
+    status: string;
+    created_at: string;
+}
+
+export interface LoginResponse {
+    access_token: string;
+    employee: Employee;
+}
+
+export interface ApiError {
+    message: string | string[];
+    statusCode: number;
+}
