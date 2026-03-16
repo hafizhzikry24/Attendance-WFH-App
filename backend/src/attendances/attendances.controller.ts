@@ -18,6 +18,57 @@ export class AttendancesController {
     constructor(private readonly attendancesService: AttendancesService) { }
 
     /**
+     * Create a new attendance record
+     * @param dto - Create attendance DTO
+     * @param photo - Optional photo file
+     * @param req - Request object with user info
+     * @returns Created attendance record
+     */
+    @Post()
+    @UseInterceptors(
+        FileInterceptor('photo', {
+            storage: diskStorage({
+                destination: './uploads',
+                filename: (req, file, cb) => {
+                    const uniqueName = `${uuidv4()}${extname(file.originalname)}`;
+                    cb(null, uniqueName);
+                },
+            }),
+            fileFilter: (req, file, cb) => {
+                if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+                    return cb(new Error('Only image files are allowed'), false);
+                }
+                cb(null, true);
+            },
+            limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+        }),
+    )
+    async create(
+        @Body() body: any,
+        @UploadedFile() photo: Express.Multer.File,
+        @Request() req,
+    ) {
+        try {
+            const photoPath = photo ? photo.filename : undefined;
+            
+            // Manually parse FormData fields
+            const dto: CreateAttendanceDto = {
+                check_in_time: body.check_in_time,
+                latitude: body.latitude ? parseFloat(body.latitude) : undefined,
+                longitude: body.longitude ? parseFloat(body.longitude) : undefined,
+                is_check_out: body.is_check_out === 'true',
+                notes: body.notes || '',
+                status: body.status || 'WFH',
+            };
+                        
+            const attendance = await this.attendancesService.create(dto, req.user.sub, photoPath);
+            return createSuccessResponse(attendance, 'Attendance record created successfully');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to create attendance record');
+        }
+    }
+
+    /**
      * Get all attendance records
      * @param searchDto Search parameters
      * @returns All attendance records
@@ -32,4 +83,63 @@ export class AttendancesController {
         }
     }
 
+    /**
+     * Get employee's current shift status
+     * @param req - Request object with user info
+     * @returns Employee shift status information
+     */
+    @Get('shift-status')
+    async getShiftStatus(@Request() req) {
+        try {
+            const shiftStatus = await this.attendancesService.getEmployeeShiftStatus(req.user.sub);
+            return createSuccessResponse(shiftStatus, 'Shift status retrieved successfully');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to retrieve shift status');
+        }
+    }
+
+    /**
+     * Get attendance records for current user
+     * @param req - Request object with user info
+     * @returns Attendance records for current user
+     */
+    @Get('my')
+    async findMyAttendances(@Request() req) {
+        try {
+            const attendances = await this.attendancesService.findByEmployee(req.user.sub);
+            return createSuccessResponse(attendances, 'Your attendance records retrieved successfully');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to retrieve your attendance records');
+        }
+    }
+
+    /**
+     * Get attendance record by ID
+     * @param id - Attendance record ID
+     * @returns Attendance record
+     */
+    @Get(':id')
+    async findOne(@Param('id') id: number) {
+        try {
+            const attendance = await this.attendancesService.findOne(id);
+            return createSuccessResponse(attendance, 'Attendance record retrieved successfully');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to retrieve attendance record', 404);
+        }
+    }
+
+    /**
+     * Delete attendance record
+     * @param id - Attendance record ID
+     * @returns Deleted attendance record
+     */
+    @Delete(':id')
+    async remove(@Param('id') id: number) {
+        try {
+            await this.attendancesService.remove(id);
+            return createSuccessResponse({ message: 'Attendance record deleted successfully' }, 'Attendance record deleted successfully');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to delete attendance record', 404);
+        }
+    }
 }
