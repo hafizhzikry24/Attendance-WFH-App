@@ -56,15 +56,76 @@ export class AttendancesController {
                 check_in_time: body.check_in_time,
                 latitude: body.latitude ? parseFloat(body.latitude) : undefined,
                 longitude: body.longitude ? parseFloat(body.longitude) : undefined,
+                check_out_latitude: body.check_out_latitude ? parseFloat(body.check_out_latitude) : undefined,
+                check_out_longitude: body.check_out_longitude ? parseFloat(body.check_out_longitude) : undefined,
+                check_out_notes: body.check_out_notes || '',
                 is_check_out: body.is_check_out === 'true',
                 notes: body.notes || '',
                 status: body.status || 'WFH',
             };
+
+            // Handle checkout photo if provided in FormData
+            let checkOutPhotoPath = undefined;
+            if (body.check_out_photo) {
+                checkOutPhotoPath = body.check_out_photo;
+            }
                         
-            const attendance = await this.attendancesService.create(dto, req.user.sub, photoPath);
+            const attendance = await this.attendancesService.create(dto, req.user.sub, photoPath, checkOutPhotoPath);
             return createSuccessResponse(attendance, 'Attendance record created successfully');
         } catch (error) {
             return createErrorResponse(error.message || 'Failed to create attendance record');
+        }
+    }
+
+    /**
+     * Checkout with photo upload
+     * @param body - Checkout data
+     * @param photo - Optional checkout photo file
+     * @param req - Request object with user info
+     * @returns Updated attendance record
+     */
+    @Post('checkout')
+    @UseInterceptors(
+        FileInterceptor('photo', {
+            storage: diskStorage({
+                destination: './uploads',
+                filename: (req, file, cb) => {
+                    const uniqueName = `${uuidv4()}${extname(file.originalname)}`;
+                    cb(null, uniqueName);
+                },
+            }),
+            fileFilter: (req, file, cb) => {
+                if (!file.originalname.match(/\.(jpg|jpeg|png|gif|webp)$/i)) {
+                    return cb(new Error('Only image files are allowed'), false);
+                }
+                cb(null, true);
+            },
+            limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
+        }),
+    )
+    async checkout(
+        @Body() body: any,
+        @UploadedFile() photo: Express.Multer.File,
+        @Request() req,
+    ) {
+        try {
+            const photoPath = photo ? photo.filename : undefined;
+            
+            // Manually parse FormData fields for checkout
+            const dto: CreateAttendanceDto = {
+                check_in_time: new Date().toISOString(),
+                check_out_latitude: body.check_out_latitude ? parseFloat(body.check_out_latitude) : undefined,
+                check_out_longitude: body.check_out_longitude ? parseFloat(body.check_out_longitude) : undefined,
+                check_out_notes: body.check_out_notes || '',
+                is_check_out: true,
+                notes: body.notes || '',
+                status: body.status || 'WFH',
+            };
+                        
+            const attendance = await this.attendancesService.create(dto, req.user.sub, undefined, photoPath);
+            return createSuccessResponse(attendance, 'Checkout successful');
+        } catch (error) {
+            return createErrorResponse(error.message || 'Failed to checkout');
         }
     }
 
