@@ -18,14 +18,24 @@ const PrivateLayout: React.FC<{ employee: Employee; children: React.ReactNode; o
 
 const App: React.FC = () => {
     const [employee, setEmployee] = useState<Employee | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    
     useEffect(() => {
+        const token = localStorage.getItem('token');
         const stored = localStorage.getItem('employee');
-        if (stored) {
-            try { setEmployee(JSON.parse(stored)); } catch { localStorage.clear(); }
+        
+        if (token && stored) {
+            try { 
+                setEmployee(JSON.parse(stored)); 
+            } catch { 
+                localStorage.clear(); 
+                setEmployee(null);
+            }
         }
+        setIsLoading(false);
     }, []);
 
-    const isAuth = !!localStorage.getItem('token');
+    const isAuth = !!localStorage.getItem('token') && !!employee;
 
     const handleLogout = () => {
         setEmployee(null);
@@ -36,12 +46,26 @@ const App: React.FC = () => {
             <Routes>
                 <Route
                     path="/"
-                    element={isAuth ? <Navigate to="/attendance" replace /> : <LoginPage onLoginSuccess={(emp) => setEmployee(emp)} />}
+                    element={
+                        isLoading ? (
+                            <div className="flex justify-center items-center h-screen">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                            </div>
+                        ) : isAuth ? (
+                            <Navigate to="/attendance" replace />
+                        ) : (
+                            <LoginPage onLoginSuccess={(emp) => setEmployee(emp)} />
+                        )
+                    }
                 />
                 <Route
                     path="/attendance"
                     element={
-                        isAuth && employee ? (
+                        isLoading ? (
+                            <div className="flex justify-center items-center h-screen">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                            </div>
+                        ) : isAuth && employee ? (
                             <PrivateLayout employee={employee} onLogout={handleLogout}>
                                 <AttendancePage />
                             </PrivateLayout>
@@ -53,7 +77,11 @@ const App: React.FC = () => {
                 <Route
                     path="/history"
                     element={
-                        isAuth && employee ? (
+                        isLoading ? (
+                            <div className="flex justify-center items-center h-screen">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500"></div>
+                            </div>
+                        ) : isAuth && employee ? (
                             <PrivateLayout employee={employee} onLogout={handleLogout}>
                                 <HistoryPage />
                             </PrivateLayout>
