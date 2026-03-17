@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authAPI } from '../api';
+import { toast } from 'react-toastify';
 
 interface LoginPageProps {
     onLoginSuccess?: (employee: any) => void;
@@ -10,12 +11,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState('');
     const navigate = useNavigate();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setError('');
         setLoading(true);
         try {
             const { data } = await authAPI.login(email, password);
@@ -24,9 +23,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             if (onLoginSuccess) {
                 onLoginSuccess(data.employee);
             }
-            navigate('/checkin');
+            toast.success('✅ Login successful!');
+            navigate('/attendance');
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Login failed. Check your credentials.');
+            toast.error(err.response?.data?.message || 'Login failed. Check your credentials.');
         } finally {
             setLoading(false);
         }
@@ -45,13 +45,6 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                     <h1 className="text-2xl font-bold text-white">WFH Attendance</h1>
                     <p className="text-gray-400 text-sm mt-1">Sign in to record your daily attendance</p>
                 </div>
-
-                {/* Error */}
-                {error && (
-                    <div className="mb-5 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm font-medium">
-                        ⚠️ {error}
-                    </div>
-                )}
 
                 <form onSubmit={handleSubmit} className="space-y-5">
                     <div>

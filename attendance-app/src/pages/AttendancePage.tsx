@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { attendanceAPI } from '../api';
 import CameraModal from '../components/CameraModal';
+import { toast } from 'react-toastify';
 
 // Fix for default marker icon in Leaflet + React
 // @ts-ignore
@@ -65,8 +66,6 @@ const AttendancePage: React.FC = () => {
 
     // Submit
     const [loading, setLoading] = useState(false);
-    const [success, setSuccess] = useState('');
-    const [error, setError] = useState('');
 
     // Live clock
     const [now, setNow] = useState(new Date());
@@ -88,7 +87,7 @@ const AttendancePage: React.FC = () => {
                 setShiftStatus(data.data);
             }
         } catch {
-            setError('Failed to load shift status');
+            toast.error('Failed to load shift status');
         } finally {
             setLoadingStatus(false);
         }
@@ -150,36 +149,47 @@ const AttendancePage: React.FC = () => {
 
     // ── Submit ──────────────────────────────────────────────────────────────
     const handleSubmit = async () => {
-        if (!photo) { setError('Please provide a photo.'); return; }
-        setError(''); setSuccess(''); setLoading(true);
+        if (!photo) { 
+            toast.error('Please provide a photo.'); 
+            return; 
+        }
+        setLoading(true);
         try {
             const formData = new FormData();
+            
+            // Always send photo as 'photo' field (backend expects this for both endpoints)
             formData.append('photo', photo);
-            formData.append('check_in_time', now.toISOString());
-            formData.append('notes', notes);
-            formData.append('status', 'WFH');
-            formData.append('is_check_out', action === 'checkout' ? 'true' : 'false');
-            if (latitude !== null) formData.append('latitude', String(latitude));
-            if (longitude !== null) formData.append('longitude', String(longitude));
+            
+            if (action === 'checkout') {
+                // Use checkout-specific fields for checkout action
+                formData.append('check_out_latitude', String(latitude));
+                formData.append('check_out_longitude', String(longitude));
+                formData.append('check_out_notes', notes);
+                formData.append('status', 'WFH');
+                
+                // Use checkout endpoint
+                await attendanceAPI.checkout(formData);
+            } else {
+                // Use regular fields for check-in action
+                formData.append('check_in_time', now.toISOString());
+                formData.append('notes', notes);
+                formData.append('status', 'WFH');
+                formData.append('is_check_out', 'false');
+                
+                if (latitude !== null) formData.append('latitude', String(latitude));
+                if (longitude !== null) formData.append('longitude', String(longitude));
+                
+                // Use regular create endpoint
+                await attendanceAPI.create(formData);
+            }
 
-            // Debug logging
-            console.log('Submitting attendance:', {
-                action,
-                check_in_time: now.toISOString(),
-                is_check_out: action === 'checkout' ? 'true' : 'false',
-                latitude,
-                longitude,
-                notes
-            });
-
-            await attendanceAPI.create(formData);
-            setSuccess(action === 'checkin' ? '✅ Checked in successfully!' : '✅ Checked out successfully!');
+            toast.success(action === 'checkin' ? 'Checked in successfully!' : 'Checked out successfully!');
             setPhoto(null); setPreview(null); setNotes('');
             if (fileRef.current) fileRef.current.value = '';
             setStep('select');
             await loadShiftStatus();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Submission failed.');
+            toast.error(err.response?.data?.message || 'Submission failed.');
         } finally {
             setLoading(false);
         }
@@ -207,53 +217,40 @@ const AttendancePage: React.FC = () => {
     // ══════════════════════════════════════════════════════════════════════
     if (step === 'select') {
         return (
-            <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
+            <div className="max-w-3xl mx-auto px-4 py-4 sm:py-8 space-y-6 sm:space-y-8">
                 {/* Header */}
                 <div>
-                    <h1 className="text-2xl font-bold text-white">Attendance</h1>
-                    <p className="text-gray-400 text-sm mt-1">{formatDate(now)}</p>
+                    <h1 className="text-xl sm:text-2xl font-bold text-white">Attendance</h1>
+                    <p className="text-gray-400 text-xs sm:text-sm mt-1">{formatDate(now)}</p>
                 </div>
 
                 {/* Live clock */}
-                <div className="card text-center py-6">
-                    <p className="text-5xl font-bold text-white tracking-tight">{formatTime(now)}</p>
+                <div className="card text-center py-4 sm:py-6">
+                    <p className="text-3xl sm:text-5xl font-bold text-white tracking-tight">{formatTime(now)}</p>
                     {shiftStatus?.shift && (
-                        <p className="text-sm text-gray-400 mt-2">
-                            Shift: <span className="text-indigo-300 font-semibold">{shiftStatus.shift.name}</span> &nbsp;·&nbsp;
-                            {shiftStatus.shift.check_in_time} – {shiftStatus.shift.check_out_time}
+                        <p className="text-xs sm:text-sm text-gray-400 mt-2 px-2">
+                            {shiftStatus.shift.name}: {shiftStatus.shift.check_in_time} - {shiftStatus.shift.check_out_time}
                         </p>
                     )}
                 </div>
 
-                {/* Alerts */}
-                {success && (
-                    <div className="px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">
-                        {success}
-                    </div>
-                )}
-                {error && (
-                    <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
-                        ⚠️ {error}
-                    </div>
-                )}
-
-                {/* Clock In / Clock Out buttons */}
-                <div className="grid grid-cols-2 gap-4">
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     {/* Clock In */}
                     <button
                         onClick={() => handleSelectAction('checkin')}
                         disabled={!shiftStatus?.canCheckIn || shiftStatus?.alreadyCheckedIn}
-                        className={`card flex flex-col items-center gap-3 py-8 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${shiftStatus?.alreadyCheckedIn
+                        className={`card flex flex-col items-center gap-2 sm:gap-3 py-6 sm:py-8 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${shiftStatus?.alreadyCheckedIn
                             ? 'border-emerald-500/50 bg-emerald-500/5'
                             : 'hover:border-indigo-500/50'
                             }`}
                     >
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${shiftStatus?.alreadyCheckedIn ? 'bg-emerald-500/20' : 'bg-indigo-500/20'
+                        <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-xl sm:text-2xl ${shiftStatus?.alreadyCheckedIn ? 'bg-emerald-500/20' : 'bg-indigo-500/20'
                             }`}>
                             {shiftStatus?.alreadyCheckedIn ? '✅' : '🟢'}
                         </div>
                         <div className="text-center">
-                            <p className="text-white font-semibold">Clock In</p>
+                            <p className="text-white font-semibold text-sm sm:text-base">Clock In</p>
                             <p className="text-xs text-gray-500 mt-0.5">
                                 {shiftStatus?.alreadyCheckedIn ? 'Already done' : (shiftStatus?.canCheckIn ? 'Available' : 'Not yet')}
                             </p>
@@ -264,17 +261,17 @@ const AttendancePage: React.FC = () => {
                     <button
                         onClick={() => handleSelectAction('checkout')}
                         disabled={!shiftStatus?.canCheckOut || shiftStatus?.alreadyCheckedOut}
-                        className={`card flex flex-col items-center gap-3 py-8 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${shiftStatus?.alreadyCheckedOut
+                        className={`card flex flex-col items-center gap-2 sm:gap-3 py-6 sm:py-8 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 ${shiftStatus?.alreadyCheckedOut
                             ? 'border-emerald-500/50 bg-emerald-500/5'
                             : 'hover:border-rose-500/50'
                             }`}
                     >
-                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl ${shiftStatus?.alreadyCheckedOut ? 'bg-emerald-500/20' : 'bg-rose-500/20'
+                        <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-xl sm:text-2xl ${shiftStatus?.alreadyCheckedOut ? 'bg-emerald-500/20' : 'bg-rose-500/20'
                             }`}>
                             {shiftStatus?.alreadyCheckedOut ? '✅' : '🔴'}
                         </div>
                         <div className="text-center">
-                            <p className="text-white font-semibold">Clock Out</p>
+                            <p className="text-white font-semibold text-sm sm:text-base">Clock Out</p>
                             <p className="text-xs text-gray-500 mt-0.5">
                                 {shiftStatus?.alreadyCheckedOut ? 'Already done' : (shiftStatus?.canCheckOut ? 'Available' : 'Clock in first')}
                             </p>
@@ -302,17 +299,17 @@ const AttendancePage: React.FC = () => {
         const position: [number, number] = latitude && longitude ? [latitude, longitude] : [0, 0];
 
         return (
-            <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
+            <div className="max-w-3xl mx-auto px-4 py-4 sm:py-8 space-y-6 sm:space-y-8">
                 {/* Back header */}
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => setStep('select')}
-                        className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-gray-400 hover:text-white transition-colors"
+                        className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-gray-400 hover:text-white transition-colors"
                     >
                         ←
                     </button>
                     <div>
-                        <h1 className="text-xl font-bold text-white">
+                        <h1 className="text-lg sm:text-xl font-bold text-white">
                             {action === 'checkin' ? 'Clock In' : 'Clock Out'} — Location
                         </h1>
                         <p className="text-gray-400 text-xs">
@@ -322,14 +319,14 @@ const AttendancePage: React.FC = () => {
                 </div>
 
                 {/* Leaflet Map */}
-                <div className="card h-72 overflow-hidden relative p-0 border-0">
+                <div className="card h-64 sm:h-72 overflow-hidden relative p-0 border-0">
                     {locLoading ? (
                         <div className="absolute inset-0 z-10 bg-gray-900/50 flex flex-col items-center justify-center gap-3 text-white">
-                            <svg className="animate-spin h-8 w-8 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <svg className="animate-spin h-6 w-6 sm:h-8 sm:w-8 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                             </svg>
-                            <p className="text-sm">Locating…</p>
+                            <p className="text-xs sm:text-sm">Locating…</p>
                         </div>
                     ) : null}
 
@@ -348,7 +345,7 @@ const AttendancePage: React.FC = () => {
                             <Marker position={position} />
                         </MapContainer>
                     ) : (
-                        <div className="flex items-center justify-center h-full bg-gray-800 text-gray-500 italic text-sm">
+                        <div className="flex items-center justify-center h-full bg-gray-800 text-gray-500 italic text-xs sm:text-sm">
                             {locError ? 'Location Error' : 'Waiting for location…'}
                         </div>
                     )}
@@ -362,11 +359,11 @@ const AttendancePage: React.FC = () => {
 
                     {locLoading ? (
                         <div className="flex flex-col items-center gap-2 py-4 text-gray-400">
-                            <p className="text-sm animate-pulse">Detecting your location…</p>
+                            <p className="text-xs sm:text-sm animate-pulse">Detecting your location…</p>
                         </div>
                     ) : locError ? (
                         <div className="space-y-3">
-                            <p className="text-red-400 text-sm">⚠️ {locError}</p>
+                            <p className="text-red-400 text-xs sm:text-sm">⚠️ {locError}</p>
                             <button
                                 onClick={detectLocation}
                                 className="text-xs text-indigo-400 hover:text-indigo-300 underline"
@@ -377,9 +374,9 @@ const AttendancePage: React.FC = () => {
                     ) : address ? (
                         <div className="space-y-3">
                             {/* Address */}
-                            <div className="bg-gray-800/40 rounded-xl px-4 py-3">
+                            <div className="bg-gray-800/40 rounded-xl px-3 sm:px-4 py-3">
                                 <p className="text-xs text-gray-500 mb-1">Address</p>
-                                <p className="text-sm text-gray-200 leading-relaxed">{address}</p>
+                                <p className="text-xs sm:text-sm text-gray-200 leading-relaxed">{address}</p>
                             </div>
                             <button
                                 onClick={detectLocation}
@@ -395,7 +392,7 @@ const AttendancePage: React.FC = () => {
                 <button
                     onClick={() => setStep('photo')}
                     disabled={locLoading || !!locError || !address}
-                    className="btn-success w-full"
+                    className="btn-success w-full py-3 sm:py-4 text-sm sm:text-base font-medium"
                 >
                     Next →
                 </button>
@@ -407,33 +404,26 @@ const AttendancePage: React.FC = () => {
     // STEP 3: PHOTO
     // ══════════════════════════════════════════════════════════════════════
     return (
-        <div className="max-w-3xl mx-auto px-4 py-8 space-y-8">
+        <div className="max-w-3xl mx-auto px-4 py-4 sm:py-8 space-y-6 sm:space-y-8">
             {/* Back header */}
             <div className="flex items-center gap-3">
                 <button
                     onClick={() => setStep('location')}
-                    className="w-9 h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-gray-400 hover:text-white transition-colors"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gray-800 hover:bg-gray-700 flex items-center justify-center text-gray-400 hover:text-white transition-colors"
                 >
                     ←
                 </button>
                 <div>
-                    <h1 className="text-xl font-bold text-white">
+                    <h1 className="text-lg sm:text-xl font-bold text-white">
                         {action === 'checkin' ? 'Clock In' : 'Clock Out'} — Photo
                     </h1>
                     <p className="text-gray-400 text-xs">Take a selfie or upload a photo</p>
                 </div>
             </div>
 
-            {/* Error */}
-            {error && (
-                <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
-                    ⚠️ {error}
-                </div>
-            )}
-
-            <div className="card space-y-5">
+            <div className="card space-y-4 sm:space-y-5">
                 {/* Live timestamp */}
-                <div className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-500/10 border border-indigo-500/20 rounded-full text-indigo-300 text-sm font-semibold">
+                <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-indigo-500/10 border border-indigo-500/20 rounded-full text-indigo-300 text-xs sm:text-sm font-semibold">
                     🕐 {formatTime(now)}
                 </div>
 
@@ -446,7 +436,7 @@ const AttendancePage: React.FC = () => {
                     {/* Preview */}
                     {preview ? (
                         <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500">
-                            <img src={preview} alt="Preview" className="w-full max-h-64 object-cover block" />
+                            <img src={preview} alt="Preview" className="w-full max-h-48 sm:max-h-64 object-cover block" />
                             <button
                                 type="button"
                                 onClick={() => { setPhoto(null); setPreview(null); if (fileRef.current) fileRef.current.value = ''; }}
@@ -460,10 +450,10 @@ const AttendancePage: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => setShowCamera(true)}
-                            className="w-full py-10 rounded-2xl border-2 border-dashed border-indigo-500/60 hover:border-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/10 transition-all duration-200 flex flex-col items-center gap-3 text-indigo-400"
+                            className="w-full py-8 sm:py-10 rounded-2xl border-2 border-dashed border-indigo-500/60 hover:border-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/10 transition-all duration-200 flex flex-col items-center gap-3 text-indigo-400"
                         >
-                            <span className="text-5xl">📸</span>
-                            <span className="font-semibold text-sm">Open Camera</span>
+                            <span className="text-4xl sm:text-5xl">📸</span>
+                            <span className="font-semibold text-xs sm:text-sm">Open Camera</span>
                             <span className="text-xs text-gray-500">Tap to take a selfie</span>
                         </button>
                     )}
@@ -491,7 +481,7 @@ const AttendancePage: React.FC = () => {
                         📝 Notes (Optional)
                     </label>
                     <textarea
-                        className="input resize-none"
+                        className="input resize-none text-sm"
                         rows={3}
                         placeholder="e.g. Working from home office…"
                         value={notes}
@@ -503,13 +493,13 @@ const AttendancePage: React.FC = () => {
                 <button
                     onClick={handleSubmit}
                     disabled={loading || !photo}
-                    className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-white transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${action === 'checkin'
+                    className={`w-full flex items-center justify-center gap-2 py-3 sm:py-4 rounded-xl font-semibold text-white transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base ${action === 'checkin'
                         ? 'bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700'
                         : 'bg-rose-600 hover:bg-rose-500 active:bg-rose-700'
                         }`}
                 >
                     {loading ? (
-                        <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <svg className="animate-spin h-4 w-4 sm:h-5 sm:w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                         </svg>

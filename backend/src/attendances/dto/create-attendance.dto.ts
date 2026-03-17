@@ -23,4 +23,14 @@ export class CreateAttendanceDto {
     @IsString()
     @IsOptional()
     status?: string;
+
+    @IsOptional()
+    check_out_latitude?: number;
+
+    @IsOptional()
+    check_out_longitude?: number;
+
+    @IsString()
+    @IsOptional()
+    check_out_notes?: string;
 }

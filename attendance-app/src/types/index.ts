@@ -19,6 +19,9 @@ export interface Attendance {
     address: string | null;
     photo_path: string | null;
     notes: string | null;
+    check_out_photo_path: string | null;
+    check_out_notes: string | null;
+    check_out_address: string | null;
     status: string;
     created_at: string;
 }

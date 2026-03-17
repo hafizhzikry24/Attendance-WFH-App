@@ -5,6 +5,8 @@ import AttendancePage from './pages/AttendancePage';
 import HistoryPage from './pages/HistoryPage';
 import Navbar from './components/Navbar';
 import { Employee } from './types';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import './index.css';
 
 const PrivateLayout: React.FC<{ employee: Employee; children: React.ReactNode; onLogout: () => void }> = ({ employee, children, onLogout }) => (
@@ -62,6 +64,18 @@ const App: React.FC = () => {
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <ToastContainer
+                position="top-right"
+                autoClose={3000}
+                hideProgressBar={false}
+                newestOnTop
+                closeOnClick
+                rtl={false}
+                pauseOnFocusLoss
+                draggable
+                pauseOnHover
+                theme="dark"
+            />
         </BrowserRouter>
     );
 };

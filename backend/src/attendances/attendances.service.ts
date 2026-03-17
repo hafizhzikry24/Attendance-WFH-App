@@ -25,20 +25,18 @@ export class AttendancesService {
      * Create a new attendance record with shift validation
      * @param dto - Create attendance DTO
      * @param employeeId - Employee ID
-     * @param photoPath - Optional photo path
+     * @param photoPath - Optional photo path for check-in
+     * @param checkOutPhotoPath - Optional photo path for check-out
      * @returns Created attendance record
      */
-    async create(dto: CreateAttendanceDto, employeeId: number, photoPath?: string): Promise<Attendance> {
+    async create(dto: CreateAttendanceDto, employeeId: number, photoPath?: string, checkOutPhotoPath?: string): Promise<Attendance> {
         const checkInTime = new Date(dto.check_in_time);
-        const { latitude, longitude } = dto;
+        const { latitude, longitude, check_out_latitude, check_out_longitude } = dto;
         // Explicitly convert is_check_out to boolean, handling string values
         const is_check_out = typeof dto.is_check_out === 'string' 
             ? dto.is_check_out === 'true' 
             : Boolean(dto.is_check_out);
         
-        console.log('🔍 Received DTO:', dto);
-        console.log('🔍 is_check_out value:', dto.is_check_out, 'type:', typeof dto.is_check_out);
-        console.log('🔍 converted is_check_out:', is_check_out, 'type:', typeof is_check_out);
 
         // Check if employee is assigned to any active shift
         const assignment = await this.shiftAttendanceEmployeeRepository.findOne({
@@ -83,11 +81,19 @@ export class AttendancesService {
             }
 
             existingAttendance.check_out_time = new Date();
-            // Optionally update location on checkout if provided
-            if (latitude !== undefined && longitude !== undefined) {
-                existingAttendance.latitude = latitude;
-                existingAttendance.longitude = longitude;
-                existingAttendance.address = await this.getAddressFromCoords(latitude, longitude);
+            // Update checkout location if provided
+            if (check_out_latitude !== undefined && check_out_longitude !== undefined) {
+                existingAttendance.check_out_latitude = check_out_latitude;
+                existingAttendance.check_out_longitude = check_out_longitude;
+                existingAttendance.check_out_address = await this.getAddressFromCoords(check_out_latitude, check_out_longitude);
+            }
+            // Update checkout photo if provided
+            if (checkOutPhotoPath) {
+                existingAttendance.check_out_photo_path = checkOutPhotoPath;
+            }
+            // Update checkout notes if provided
+            if (dto.check_out_notes) {
+                existingAttendance.check_out_notes = dto.check_out_notes;
             }
             return this.attendanceRepository.save(existingAttendance);
         } else {
@@ -229,8 +235,6 @@ export class AttendancesService {
         const { page = 1, limit = 10, search } = searchDto || {};
         const skip = (page - 1) * limit;
 
-        console.log('🔍 Attendance search params:', { page, limit, search });
-
         const queryBuilder = this.attendanceRepository.createQueryBuilder('attendance')
             .leftJoinAndSelect('attendance.employee', 'employee')
             .orderBy('attendance.check_in_time', 'DESC')
@@ -243,14 +247,8 @@ export class AttendancesService {
 
         const [attendances, total] = await queryBuilder.getManyAndCount();
 
-        console.log('📦 Attendance query result:', {
-            attendancesCount: attendances.length,
-            total,
-            firstAttendance: attendances[0]
-        });
 
         const result = createPaginatedResponse(attendances, total, page, limit);
-        console.log('🎯 Final response:', result);
         return result;
     }
 

@@ -25,6 +25,10 @@ export const attendanceAPI = {
         api.post<Attendance>('/attendances', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         }),
+    checkout: (formData: FormData) =>
+        api.post<Attendance>('/attendances/checkout', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        }),
     getMyAttendances: () => api.get<any>('/attendances/my'),
     getShiftStatus: () => api.get<any>('/attendances/shift-status'),
 };

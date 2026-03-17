@@ -51,6 +51,21 @@ export class Attendance {
     @Column({ nullable: true, type: 'text' })
     notes: string;
 
+    @Column({ type: 'decimal', precision: 10, scale: 8, nullable: true })
+    check_out_latitude: number;
+
+    @Column({ type: 'decimal', precision: 11, scale: 8, nullable: true })
+    check_out_longitude: number;
+
+    @Column({ type: 'text', nullable: true })
+    check_out_address: string;
+
+    @Column({ nullable: true, length: 255 })
+    check_out_photo_path: string;
+
+    @Column({ nullable: true, type: 'text' })
+    check_out_notes: string;
+
     @Column({ nullable: true, length: 50 })
     status: string;
 
