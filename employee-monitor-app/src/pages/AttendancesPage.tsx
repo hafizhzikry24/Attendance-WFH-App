@@ -71,6 +71,18 @@ const AttendancesPage: React.FC = () => {
     const formatDateTime = (iso: string) =>
         new Date(iso).toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+    const checkIfLate = (checkTime: string, shiftTime: string) => {
+        if (!checkTime || !shiftTime) return false;
+        
+        const checkDateTime = new Date(checkTime);
+        const [hours, minutes] = shiftTime.split(':');
+        const shiftDateTime = new Date(checkDateTime);
+        shiftDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        
+        // Check if check-in is after shift start time (no grace period)
+        return checkDateTime.getTime() > shiftDateTime.getTime();
+    };
+
     const today = pagination.total > 0 ? records.filter(r => new Date(r.check_in_time).toDateString() === new Date().toDateString()).length : 0;
 
     return (
@@ -119,10 +131,11 @@ const AttendancesPage: React.FC = () => {
                     {/* Desktop Table */}
                     <div className="hidden sm:block overflow-hidden rounded-2xl border border-gray-800">
                         <div className="overflow-x-auto">
-                            <table className="w-full min-w-[1400px]">
+                            <table className="w-full min-w-[1450px]">
                             <thead>
                                 <tr className="bg-gray-800/50">
                                     <th className="w-16 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">#</th>
+                                    <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Shift</th>
                                     <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Photo</th>
                                     <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Employee</th>
                                     <th className="w-40 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Time</th>
@@ -138,6 +151,14 @@ const AttendancesPage: React.FC = () => {
                                 {records.map((r, i) => (
                                     <tr key={r.id} className="hover:bg-gray-800/30 transition-colors">
                                         <td className="px-4 py-4 text-sm text-gray-500 font-semibold">{i + 1}</td>
+                                        {/* Shift */}
+                                        <td className="px-4 py-4">
+                                            <div className="flex items-center gap-2">
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                                    {r.shift?.name || 'General'}
+                                                </span>
+                                            </div>
+                                        </td>
                                         {/* Check In Photo */}
                                         <td className="px-4 py-4">
                                             {r.photo_path ? (
@@ -156,8 +177,15 @@ const AttendancesPage: React.FC = () => {
                                         {/* Check In Time */}
                                         <td className="px-4 py-4">
                                             <div className="space-y-1">
-                                                <div className="text-xs text-gray-500 font-medium">Check In</div>
-                                                <div className="text-sm font-medium text-indigo-300 whitespace-nowrap">{formatDateTime(r.check_in_time)}</div>
+                                                <div className="text-xs text-gray-500 font-medium">Check In Time</div>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="text-sm font-medium text-indigo-300 whitespace-nowrap">{formatDateTime(r.check_in_time)}</div>
+                                                    {r.shift?.check_in_time && checkIfLate(r.check_in_time, r.shift.check_in_time) && (
+                                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                            Late
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Check Out Photo */}
@@ -173,8 +201,15 @@ const AttendancesPage: React.FC = () => {
                                         {/* Check Out Time */}
                                         <td className="px-4 py-4">
                                             <div className="space-y-1">
-                                                <div className="text-xs text-gray-500 font-medium">Check Out</div>
-                                                <div className="text-sm font-medium text-rose-300 whitespace-nowrap">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</div>
+                                                <div className="text-xs text-gray-500 font-medium">Check Out Time</div>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="text-sm font-medium text-rose-300 whitespace-nowrap">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</div>
+                                                    {r.check_out_time && r.shift?.check_out_time && checkIfLate(r.check_out_time, r.shift.check_out_time) && (
+                                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                            Late
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Check In Address */}
@@ -222,7 +257,9 @@ const AttendancesPage: React.FC = () => {
                                 {/* Header */}
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-semibold text-gray-500">#{i + 1}</span>
-                                    <span className="badge bg-emerald-500/15 text-emerald-400 text-xs">{r.status || 'WFH'}</span>
+                                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                        {r.shift?.name || 'General'}
+                                    </span>
                                 </div>
 
                                 {/* Employee Info */}
@@ -259,11 +296,25 @@ const AttendancesPage: React.FC = () => {
                                 <div className="grid grid-cols-2 gap-3 text-xs">
                                     <div>
                                         <p className="text-gray-500">Check In</p>
-                                        <p className="text-indigo-300 font-medium">{formatDateTime(r.check_in_time)}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-indigo-300 font-medium">{formatDateTime(r.check_in_time)}</p>
+                                            {r.shift?.check_in_time && checkIfLate(r.check_in_time, r.shift.check_in_time) && (
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                    Late
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div>
                                         <p className="text-gray-500">Check Out</p>
-                                        <p className="text-rose-300 font-medium">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-rose-300 font-medium">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</p>
+                                            {r.check_out_time && r.shift?.check_out_time && checkIfLate(r.check_out_time, r.shift.check_out_time) && (
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                    Late
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 

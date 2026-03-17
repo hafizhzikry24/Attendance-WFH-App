@@ -28,6 +28,18 @@ const HistoryPage: React.FC = () => {
         });
     };
 
+    const checkIfLate = (checkTime: string, shiftTime: string) => {
+        if (!checkTime || !shiftTime) return false;
+        
+        const checkDateTime = new Date(checkTime);
+        const [hours, minutes] = shiftTime.split(':');
+        const shiftDateTime = new Date(checkDateTime);
+        shiftDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+        
+        // Check if check-in is after shift start time (no grace period)
+        return checkDateTime.getTime() > shiftDateTime.getTime();
+    };
+
     const now = new Date();
     const recordsArray = Array.isArray(records) ? records : [];
     const thisMonth = recordsArray.filter(r => {
@@ -71,95 +83,143 @@ const HistoryPage: React.FC = () => {
                 <>
                     {/* Desktop Table */}
                     <div className="hidden sm:block overflow-hidden rounded-2xl border border-gray-800">
-                        <table className="w-full">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[1250px]">
                             <thead>
                                 <tr className="bg-gray-800/50">
-                                    {['#', 'Check In Photo', 'Check In', 'Check Out Photo', 'Check Out', 'Check In Address', 'Check Out Address', 'Status', 'Notes'].map(h => (
-                                        <th key={h} className="px-3 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                                            {h}
-                                        </th>
-                                    ))}
+                                    <th className="w-16 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">#</th>
+                                    <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Shift</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Photo</th>
+                                    <th className="w-40 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out Photo</th>
+                                    <th className="w-40 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out</th>
+                                    <th className="w-64 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Address</th>
+                                    <th className="w-64 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out Address</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                                    <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Notes</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-gray-900 divide-y divide-gray-800">
                                 {recordsArray.map((r, i) => (
                                     <tr key={r.id} className="hover:bg-gray-800/30 transition-colors">
-                                        <td className="px-3 py-4 text-sm text-gray-500 font-semibold">{i + 1}</td>
+                                        <td className="px-4 py-4 text-sm text-gray-500 font-semibold">{i + 1}</td>
+                                        {/* Shift */}
+                                        <td className="px-4 py-4">
+                                            <div className="flex items-center gap-2">
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                                    {r.shift?.name || 'General'}
+                                                </span>
+                                            </div>
+                                        </td>
                                         {/* Check In Photo */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             {r.photo_path ? (
                                                 <a href={`${UPLOADS_URL}/${r.photo_path}`} target="_blank" rel="noreferrer">
                                                     <img
                                                         src={`${UPLOADS_URL}/${r.photo_path}`}
                                                         alt="check-in proof"
-                                                        className="w-10 h-10 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform"
+                                                        className="w-12 h-12 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform"
                                                     />
                                                 </a>
                                             ) : (
-                                                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
+                                                <div className="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
                                             )}
                                         </td>
                                         {/* Check In Time */}
-                                        <td className="px-3 py-4 text-sm text-gray-200">
-                                            <div className="font-medium text-indigo-300">In: {formatDateTime(r.check_in_time)}</div>
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check In</div>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="text-sm font-medium text-indigo-300 whitespace-nowrap">{formatDateTime(r.check_in_time)}</div>
+                                                    {r.shift?.check_in_time && checkIfLate(r.check_in_time, r.shift.check_in_time) && (
+                                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                            Late
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </td>
                                         {/* Check Out Photo */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             {r.check_out_photo_path ? (
                                                 <a href={`${UPLOADS_URL}/${r.check_out_photo_path}`} target="_blank" rel="noreferrer">
                                                     <img
                                                         src={`${UPLOADS_URL}/${r.check_out_photo_path}`}
                                                         alt="check-out proof"
-                                                        className="w-10 h-10 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform"
+                                                        className="w-12 h-12 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform"
                                                     />
                                                 </a>
                                             ) : (
-                                                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
+                                                <div className="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
                                             )}
                                         </td>
                                         {/* Check Out Time */}
-                                        <td className="px-3 py-4 text-sm text-gray-200">
-                                            <div className="text-rose-300">Out: {formatDateTime(r.check_out_time)}</div>
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check Out</div>
+                                                <div className="flex items-center gap-2">
+                                                    <div className="text-sm font-medium text-rose-300 whitespace-nowrap">{formatDateTime(r.check_out_time)}</div>
+                                                    {r.check_out_time && r.shift?.check_out_time && checkIfLate(r.check_out_time, r.shift.check_out_time) && (
+                                                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                            Late
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </td>
                                         {/* Check In Address */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs">
-                                            <div className="truncate" title={r.address || ''}>
-                                                📍 {r.address || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check In Address</div>
+                                                <div className="text-sm text-gray-400 break-words" title={r.address || ''}>
+                                                    📍 {r.address || '—'}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Check Out Address */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs">
-                                            <div className="truncate" title={r.check_out_address || ''}>
-                                                📍 {r.check_out_address || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check Out Address</div>
+                                                <div className="text-sm text-gray-400 break-words" title={r.check_out_address || ''}>
+                                                    📍 {r.check_out_address || '—'}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Status */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             <span className="badge bg-emerald-500/15 text-emerald-400">{r.status || 'WFH'}</span>
                                         </td>
                                         {/* Notes */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs truncate">
-                                            {r.check_out_notes || r.notes || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Notes</div>
+                                                <div className="text-sm text-gray-400 break-words">
+                                                    {r.check_out_notes || r.notes || '—'}
+                                                </div>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
+                        </div>
                     </div>
 
-                    {/* Mobile Card Layout */}
-                    <div className="sm:hidden space-y-3">
+                    {/* Mobile Cards */}
+                    <div className="sm:hidden space-y-4">
                         {recordsArray.map((r, i) => (
                             <div key={r.id} className="card p-4 space-y-3">
                                 {/* Header */}
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm font-semibold text-gray-500">#{i + 1}</span>
-                                    <span className="badge bg-emerald-500/15 text-emerald-400 text-xs">{r.status || 'WFH'}</span>
+                                    <span className="text-xs text-gray-500 font-semibold">#{i + 1}</span>
+                                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                        {r.shift?.name || 'General'}
+                                    </span>
                                 </div>
 
                                 {/* Photos */}
-                                <div className="flex gap-3">
-                                    <div className="flex-1">
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
                                         <p className="text-xs text-gray-500 mb-1">Check In</p>
                                         {r.photo_path ? (
                                             <a href={`${UPLOADS_URL}/${r.photo_path}`} target="_blank" rel="noreferrer">
@@ -173,7 +233,7 @@ const HistoryPage: React.FC = () => {
                                             <div className="w-full h-20 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
                                         )}
                                     </div>
-                                    <div className="flex-1">
+                                    <div>
                                         <p className="text-xs text-gray-500 mb-1">Check Out</p>
                                         {r.check_out_photo_path ? (
                                             <a href={`${UPLOADS_URL}/${r.check_out_photo_path}`} target="_blank" rel="noreferrer">
@@ -193,11 +253,25 @@ const HistoryPage: React.FC = () => {
                                 <div className="grid grid-cols-2 gap-3 text-xs">
                                     <div>
                                         <p className="text-gray-500">Check In</p>
-                                        <p className="text-indigo-300 font-medium">{formatDateTime(r.check_in_time)}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-indigo-300 font-medium">{formatDateTime(r.check_in_time)}</p>
+                                            {r.shift?.check_in_time && checkIfLate(r.check_in_time, r.shift.check_in_time) && (
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                    Late
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div>
                                         <p className="text-gray-500">Check Out</p>
-                                        <p className="text-rose-300 font-medium">{formatDateTime(r.check_out_time)}</p>
+                                        <div className="flex items-center gap-2">
+                                            <p className="text-rose-300 font-medium">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</p>
+                                            {r.check_out_time && r.shift?.check_out_time && checkIfLate(r.check_out_time, r.shift.check_out_time) && (
+                                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                                                    Late
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
 

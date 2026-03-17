@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { employeesAPI } from '../api/employee-api';
 import { Employee } from '../types/employee';
 import { AttendanceShift } from '../types/attendance-shift';
+import { toast } from 'react-toastify';
 
 interface AssignEmployeesModalProps {
     show: boolean;
@@ -21,7 +22,14 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [selectedEmployees, setSelectedEmployees] = useState<number[]>([]);
     const [loadingEmployees, setLoadingEmployees] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(true);
     const [search, setSearch] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [page, setPage] = useState(1);
+    const [total, setTotal] = useState(0);
+    const isLoadingRef = useRef(false);
+    const listRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         if (show) {
@@ -40,19 +48,80 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         }
     }, [shift, show]);
 
-    const loadEmployees = async () => {
-        setLoadingEmployees(true);
+    // Debounce search query
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (searchQuery !== search) {
+                setSearchQuery(search);
+                setPage(1);
+                setEmployees([]);
+                setHasMore(true);
+            }
+        }, 500); // 500ms debounce
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    // Load employees when search query or page changes
+    useEffect(() => {
+        if (show) {
+            loadEmployees(true);
+        }
+    }, [searchQuery, page]);
+
+    const loadEmployees = async (reset: boolean = false) => {
+        if (isLoadingRef.current) return;
+        
+        isLoadingRef.current = true;
+        
+        if (reset) {
+            setLoadingEmployees(true);
+        } else {
+            setLoadingMore(true);
+        }
+
         try {
-            const { data } = await employeesAPI.getAll({ limit: 10 }); // Get all employees
-            if (data.success && data.data) {
-                setEmployees(data.data.items);
+            const currentPage = reset ? 1 : page;
+            const params = {
+                page: currentPage,
+                limit: 20, // Increased limit for better UX
+                ...(searchQuery && { search: searchQuery })
+            };
+            
+            const { data } = await employeesAPI.getAll(params);
+            if (data.success && data.data?.items) {
+                const items = data.data.items;
+                if (reset) {
+                    setEmployees(items);
+                } else {
+                    setEmployees(prev => [...prev, ...items]);
+                }
+                
+                setTotal(data.data.total || 0);
+                setHasMore((data.data.page || 1) < (data.data.totalPages || 1));
+                
+                if (!reset) {
+                    setPage(prev => prev + 1);
+                }
             }
         } catch (error) {
             console.error('Failed to load employees:', error);
+            toast.error('Failed to load employees');
         } finally {
             setLoadingEmployees(false);
+            setLoadingMore(false);
+            isLoadingRef.current = false;
         }
     };
+
+    const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+        const element = e.currentTarget;
+        if (element.scrollHeight - element.scrollTop <= element.clientHeight + 100) {
+            if (hasMore && !isLoadingRef.current && !loadingMore) {
+                loadEmployees(false);
+            }
+        }
+    }, [hasMore, loadingMore]);
 
     const handleEmployeeToggle = (employeeId: number) => {
         setSelectedEmployees(prev => 
@@ -63,17 +132,17 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
     };
 
     const handleSelectAll = () => {
-        const filteredEmployeeIds = filteredEmployees.map(emp => emp.id);
-        const allSelected = filteredEmployeeIds.every(id => selectedEmployees.includes(id));
+        const allEmployeeIds = employees.map(emp => emp.id);
+        const allSelected = allEmployeeIds.every(id => selectedEmployees.includes(id));
         
         if (allSelected) {
             setSelectedEmployees(prev => 
-                prev.filter(id => !filteredEmployeeIds.includes(id))
+                prev.filter(id => !allEmployeeIds.includes(id))
             );
         } else {
             setSelectedEmployees(prev => [
-                ...prev.filter(id => !filteredEmployeeIds.includes(id)),
-                ...filteredEmployeeIds
+                ...prev.filter(id => !allEmployeeIds.includes(id)),
+                ...allEmployeeIds
             ]);
         }
     };
@@ -82,12 +151,6 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
         e.preventDefault();
         onAssign(selectedEmployees);
     };
-
-    const filteredEmployees = employees.filter(employee =>
-        employee.name.toLowerCase().includes(search.toLowerCase()) ||
-        employee.email.toLowerCase().includes(search.toLowerCase()) ||
-        (employee.department && employee.department.toLowerCase().includes(search.toLowerCase()))
-    );
 
     const alreadyAssignedIds = shift?.shiftAttendanceEmployees?.map(
         assignment => assignment.employee_id
@@ -118,59 +181,68 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
                 </div>
 
                 <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-                    {loadingEmployees && (
-                        <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">⚠️ Loading employees...</div>
-                    )}
+                    {loadingEmployees && employees.length === 0 ? (
+                        <div className="px-4 py-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-blue-400 text-sm">🔍 Loading employees...</div>
+                    ) : null}
 
-                    <div className="max-h-60 overflow-y-auto border border-gray-200 rounded-xl">
-                        <div className="p-3 border-b border-gray-200">
-                            <label className="flex items-center space-x-2 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={filteredEmployees.length > 0 && 
-                                        filteredEmployees.every(emp => selectedEmployees.includes(emp.id))}
-                                    onChange={handleSelectAll}
-                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                                />
-                                <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider">Select All ({filteredEmployees.length} employees)</span>
+                    <div className="max-h-80 overflow-y-auto border border-gray-700 rounded-xl" onScroll={handleScroll} ref={listRef}>
+                        <div className="p-3 border-b border-gray-700 sticky top-0 bg-gray-900">
+                            <label className="flex items-center justify-between cursor-pointer">
+                                <div className="flex items-center space-x-2">
+                                    <input
+                                        type="checkbox"
+                                        checked={employees.length > 0 && 
+                                            employees.every(emp => selectedEmployees.includes(emp.id))}
+                                        onChange={handleSelectAll}
+                                        className="rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-gray-800"
+                                    />
+                                    <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider">
+                                        Select All ({employees.length} of {total} employees)
+                                    </span>
+                                </div>
+                                {searchQuery && (
+                                    <span className="text-xs text-gray-500">Searching: "{searchQuery}"</span>
+                                )}
                             </label>
                         </div>
 
-                        <div className="max-h-60 overflow-y-auto">
-                            {filteredEmployees.length === 0 ? (
-                                <div className="p-4 text-center text-gray-500">
+                        <div className="divide-y divide-gray-700">
+                            {employees.length === 0 && !loadingEmployees ? (
+                                <div className="p-8 text-center text-gray-500">
                                     <div className="text-5xl mb-4">👥</div>
                                     <h3 className="text-white font-semibold mb-1">No employees found</h3>
-                                    <p className="text-sm text-gray-400">Try adjusting your search criteria</p>
+                                    <p className="text-sm text-gray-400">
+                                        {searchQuery ? 'Try adjusting your search criteria' : 'No employees available'}
+                                    </p>
                                 </div>
                             ) : (
-                                filteredEmployees.map(employee => {
+                                employees.map(employee => {
                                     const isAlreadyAssigned = alreadyAssignedIds.includes(employee.id);
                                     return (
-                                        <div key={employee.id} className="p-3 border-b border-gray-100 hover:bg-gray-400">
+                                        <div key={employee.id} className="p-3 hover:bg-gray-800 transition-colors">
                                             <label className="flex items-center space-x-3 cursor-pointer">
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedEmployees.includes(employee.id)}
                                                     onChange={() => handleEmployeeToggle(employee.id)}
-                                                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                    className="rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-gray-800"
                                                 />
-                                                <div className="flex-1">
+                                                <div className="flex-1 min-w-0">
                                                     <div className="flex items-center space-x-2">
-                                                        <span className={`font-semibold text-sm ${
+                                                        <span className={`font-semibold text-sm truncate ${
                                                                 isAlreadyAssigned ? 'text-gray-400' : 'text-white'
                                                             }`}>
                                                             {employee.name}
                                                         </span>
                                                         {isAlreadyAssigned && (
-                                                            <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
+                                                            <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded-full">
                                                                 Already assigned
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className={`text-xs ${
-                                                                isAlreadyAssigned ? 'text-gray-400' : 'text-gray-500'
-                                                            }`}>
+                                                    <div className={`text-xs truncate ${
+                                                            isAlreadyAssigned ? 'text-gray-500' : 'text-gray-400'
+                                                        }`}>
                                                         {employee.email}
                                                         {employee.department && ` • ${employee.department}`}
                                                     </div>
@@ -181,28 +253,41 @@ const AssignEmployeesModal: React.FC<AssignEmployeesModalProps> = ({
                                 })
                             )}
                         </div>
+
+                        {/* Load More Indicator */}
+                        {loadingMore && (
+                            <div className="p-4 text-center">
+                                <svg className="animate-spin h-5 w-5 text-indigo-400 mx-auto" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                                </svg>
+                                <p className="text-xs text-gray-400 mt-2">Loading more employees...</p>
+                            </div>
+                        )}
+
+                        {/* End of Results */}
+                        {!hasMore && employees.length > 0 && (
+                            <div className="p-4 text-center text-xs text-gray-500 border-t border-gray-700">
+                                Showing {employees.length} of {total} employees
+                            </div>
+                        )}
                     </div>
 
-                    <div className="flex gap-3 pt-2 px-6">
-                        <button 
-                            type="button" 
-                            onClick={onClose} 
-                            className="flex-1 py-3 rounded-xl border border-gray-700 text-gray-300 hover:bg-gray-800 transition-all font-semibold text-sm"
-                        />
+                    <div className="flex gap-3 pt-4 px-6">
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                            className="flex-1 py-3 rounded-xl border border-gray-700 text-gray-300 hover:bg-gray-800 transition-all font-semibold text-sm"
                             disabled={loading}
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+                            className="flex-1 py-3 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-all font-semibold text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             disabled={loading || selectedEmployees.length === 0}
                         >
-                            {loading ? 'Assigning...' : `Assign ${selectedEmployees.length} Employee(s)`}
+                            {loading ? 'Assigning...' : `Assign ${selectedEmployees.length} Employee${selectedEmployees.length !== 1 ? 's' : ''}`}
                         </button>
                     </div>
                 </form>
