@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { attendanceAPI } from '../api';
 import CameraModal from '../components/CameraModal';
+import { toast } from 'react-toastify';
 
 // Fix for default marker icon in Leaflet + React
 // @ts-ignore
@@ -65,8 +66,6 @@ const AttendancePage: React.FC = () => {
 
     // Submit
     const [loading, setLoading] = useState(false);
-    const [success, setSuccess] = useState('');
-    const [error, setError] = useState('');
 
     // Live clock
     const [now, setNow] = useState(new Date());
@@ -88,7 +87,7 @@ const AttendancePage: React.FC = () => {
                 setShiftStatus(data.data);
             }
         } catch {
-            setError('Failed to load shift status');
+            toast.error('Failed to load shift status');
         } finally {
             setLoadingStatus(false);
         }
@@ -150,48 +149,47 @@ const AttendancePage: React.FC = () => {
 
     // ── Submit ──────────────────────────────────────────────────────────────
     const handleSubmit = async () => {
-        if (!photo) { setError('Please provide a photo.'); return; }
-        setError(''); setSuccess(''); setLoading(true);
+        if (!photo) { 
+            toast.error('Please provide a photo.'); 
+            return; 
+        }
+        setLoading(true);
         try {
             const formData = new FormData();
+            
+            // Always send photo as 'photo' field (backend expects this for both endpoints)
             formData.append('photo', photo);
-            formData.append('check_in_time', now.toISOString());
-            formData.append('notes', notes);
-            formData.append('status', 'WFH');
-            formData.append('is_check_out', action === 'checkout' ? 'true' : 'false');
             
             if (action === 'checkout') {
                 // Use checkout-specific fields for checkout action
-                if (latitude !== null) formData.append('check_out_latitude', String(latitude));
-                if (longitude !== null) formData.append('check_out_longitude', String(longitude));
-                if (notes) formData.append('check_out_notes', notes);
+                formData.append('check_out_latitude', String(latitude));
+                formData.append('check_out_longitude', String(longitude));
+                formData.append('check_out_notes', notes);
+                formData.append('status', 'WFH');
+                
+                // Use checkout endpoint
+                await attendanceAPI.checkout(formData);
             } else {
                 // Use regular fields for check-in action
+                formData.append('check_in_time', now.toISOString());
+                formData.append('notes', notes);
+                formData.append('status', 'WFH');
+                formData.append('is_check_out', 'false');
+                
                 if (latitude !== null) formData.append('latitude', String(latitude));
                 if (longitude !== null) formData.append('longitude', String(longitude));
+                
+                // Use regular create endpoint
+                await attendanceAPI.create(formData);
             }
 
-            // Debug logging
-            console.log('Submitting attendance:', {
-                action,
-                check_in_time: now.toISOString(),
-                is_check_out: action === 'checkout' ? 'true' : 'false',
-                latitude: action === 'checkout' ? undefined : latitude,
-                longitude: action === 'checkout' ? undefined : longitude,
-                check_out_latitude: action === 'checkout' ? latitude : undefined,
-                check_out_longitude: action === 'checkout' ? longitude : undefined,
-                notes: action === 'checkout' ? undefined : notes,
-                check_out_notes: action === 'checkout' ? notes : undefined
-            });
-
-            await attendanceAPI.create(formData);
-            setSuccess(action === 'checkin' ? '✅ Checked in successfully!' : '✅ Checked out successfully!');
+            toast.success(action === 'checkin' ? 'Checked in successfully!' : 'Checked out successfully!');
             setPhoto(null); setPreview(null); setNotes('');
             if (fileRef.current) fileRef.current.value = '';
             setStep('select');
             await loadShiftStatus();
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Submission failed.');
+            toast.error(err.response?.data?.message || 'Submission failed.');
         } finally {
             setLoading(false);
         }
@@ -231,27 +229,13 @@ const AttendancePage: React.FC = () => {
                     <p className="text-3xl sm:text-5xl font-bold text-white tracking-tight">{formatTime(now)}</p>
                     {shiftStatus?.shift && (
                         <p className="text-xs sm:text-sm text-gray-400 mt-2 px-2">
-                            <span className="block sm:inline">Shift: <span className="text-indigo-300 font-semibold">{shiftStatus.shift.name}</span></span>
-                            <span className="hidden sm:inline"> &nbsp;·&nbsp;{shiftStatus.shift.check_in_time} – {shiftStatus.shift.check_out_time}</span>
-                            <span className="sm:hidden block text-xs mt-1">{shiftStatus.shift.check_in_time} – {shiftStatus.shift.check_out_time}</span>
+                            {shiftStatus.shift.name}: {shiftStatus.shift.check_in_time} - {shiftStatus.shift.check_out_time}
                         </p>
                     )}
                 </div>
 
-                {/* Alerts */}
-                {success && (
-                    <div className="px-4 py-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm">
-                        {success}
-                    </div>
-                )}
-                {error && (
-                    <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
-                        ⚠️ {error}
-                    </div>
-                )}
-
-                {/* Clock In / Clock Out buttons */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                {/* Action Buttons */}
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     {/* Clock In */}
                     <button
                         onClick={() => handleSelectAction('checkin')}
@@ -436,13 +420,6 @@ const AttendancePage: React.FC = () => {
                     <p className="text-gray-400 text-xs">Take a selfie or upload a photo</p>
                 </div>
             </div>
-
-            {/* Error */}
-            {error && (
-                <div className="px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
-                    ⚠️ {error}
-                </div>
-            )}
 
             <div className="card space-y-4 sm:space-y-5">
                 {/* Live timestamp */}

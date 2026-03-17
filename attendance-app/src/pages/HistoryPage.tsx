@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { attendanceAPI, UPLOADS_URL } from '../api';
 import { Attendance } from '../types';
+import { toast } from 'react-toastify';
 
 const HistoryPage: React.FC = () => {
     const [records, setRecords] = useState<Attendance[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
 
     useEffect(() => {
         attendanceAPI.getMyAttendances()
@@ -13,10 +13,10 @@ const HistoryPage: React.FC = () => {
                 if (data.success) {
                     setRecords(data.data);
                 } else {
-                    setError(data.message || 'Failed to load attendance history.');
+                    toast.error(data.message || 'Failed to load attendance history.');
                 }
             })
-            .catch(() => setError('Failed to load attendance history.'))
+            .catch(() => toast.error('Failed to load attendance history.'))
             .finally(() => setLoading(false));
     }, []);
 
@@ -53,12 +53,6 @@ const HistoryPage: React.FC = () => {
                     <div className="text-xs text-gray-500 font-semibold uppercase tracking-wider mt-1">This Month</div>
                 </div>
             </div>
-
-            {error && (
-                <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
-                    ⚠️ {error}
-                </div>
-            )}
 
             {loading ? (
                 <div className="flex justify-center py-12 sm:py-16">

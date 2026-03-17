@@ -118,75 +118,101 @@ const AttendancesPage: React.FC = () => {
                 <>
                     {/* Desktop Table */}
                     <div className="hidden sm:block overflow-hidden rounded-2xl border border-gray-800">
-                        <table className="w-full">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[1400px]">
                             <thead>
                                 <tr className="bg-gray-800/50">
-                                    {['#', 'Check In Photo', 'Employee', 'Check In Time', 'Check Out Photo', 'Check Out Time', 'Check In Address', 'Check Out Address', 'Status', 'Notes'].map(h => (
-                                        <th key={h} className="px-3 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">{h}</th>
-                                    ))}
+                                    <th className="w-16 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">#</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Photo</th>
+                                    <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Employee</th>
+                                    <th className="w-40 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Time</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out Photo</th>
+                                    <th className="w-40 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out Time</th>
+                                    <th className="w-64 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check In Address</th>
+                                    <th className="w-64 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Check Out Address</th>
+                                    <th className="w-24 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
+                                    <th className="w-48 px-4 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Notes</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-gray-900 divide-y divide-gray-800">
                                 {records.map((r, i) => (
                                     <tr key={r.id} className="hover:bg-gray-800/30 transition-colors">
-                                        <td className="px-3 py-4 text-sm text-gray-500 font-semibold">{i + 1}</td>
+                                        <td className="px-4 py-4 text-sm text-gray-500 font-semibold">{i + 1}</td>
                                         {/* Check In Photo */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             {r.photo_path ? (
                                                 <a href={`${UPLOADS_URL}/${r.photo_path}`} target="_blank" rel="noreferrer">
-                                                    <img src={`${UPLOADS_URL}/${r.photo_path}`} alt="check-in proof" className="w-10 h-10 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform" />
+                                                    <img src={`${UPLOADS_URL}/${r.photo_path}`} alt="check-in proof" className="w-12 h-12 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform" />
                                                 </a>
                                             ) : (
-                                                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
+                                                <div className="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
                                             )}
                                         </td>
                                         {/* Employee */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             <div className="text-sm font-semibold text-white">{r.employee?.name || '—'}</div>
                                             <div className="text-xs text-gray-500">{r.employee?.email || ''}</div>
                                         </td>
                                         {/* Check In Time */}
-                                        <td className="px-3 py-4 text-sm text-gray-200">
-                                            <div className="font-medium text-indigo-300">In: {formatDateTime(r.check_in_time)}</div>
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check In</div>
+                                                <div className="text-sm font-medium text-indigo-300 whitespace-nowrap">{formatDateTime(r.check_in_time)}</div>
+                                            </div>
                                         </td>
                                         {/* Check Out Photo */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             {r.check_out_photo_path ? (
                                                 <a href={`${UPLOADS_URL}/${r.check_out_photo_path}`} target="_blank" rel="noreferrer">
-                                                    <img src={`${UPLOADS_URL}/${r.check_out_photo_path}`} alt="check-out proof" className="w-10 h-10 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform" />
+                                                    <img src={`${UPLOADS_URL}/${r.check_out_photo_path}`} alt="check-out proof" className="w-12 h-12 object-cover rounded-lg border border-gray-700 hover:scale-110 transition-transform" />
                                                 </a>
                                             ) : (
-                                                <div className="w-10 h-10 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
+                                                <div className="w-12 h-12 bg-gray-800 rounded-lg flex items-center justify-center text-gray-500 text-sm">📷</div>
                                             )}
                                         </td>
                                         {/* Check Out Time */}
-                                        <td className="px-3 py-4 text-sm text-gray-200">
-                                            <div className="text-rose-300">Out: {r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</div>
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check Out</div>
+                                                <div className="text-sm font-medium text-rose-300 whitespace-nowrap">{r.check_out_time ? formatDateTime(r.check_out_time) : '—'}</div>
+                                            </div>
                                         </td>
                                         {/* Check In Address */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs">
-                                            <div className="truncate" title={r.address || ''}>
-                                                📍 {r.address || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check In Address</div>
+                                                <div className="text-sm text-gray-400 break-words" title={r.address || ''}>
+                                                    📍 {r.address || '—'}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Check Out Address */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs">
-                                            <div className="truncate" title={r.check_out_address || ''}>
-                                                📍 {r.check_out_address || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Check Out Address</div>
+                                                <div className="text-sm text-gray-400 break-words" title={r.check_out_address || ''}>
+                                                    📍 {r.check_out_address || '—'}
+                                                </div>
                                             </div>
                                         </td>
                                         {/* Status */}
-                                        <td className="px-3 py-4">
+                                        <td className="px-4 py-4">
                                             <span className="badge bg-emerald-500/15 text-emerald-400">{r.status || 'WFH'}</span>
                                         </td>
                                         {/* Notes */}
-                                        <td className="px-3 py-4 text-sm text-gray-400 max-w-xs truncate">
-                                            {r.check_out_notes || r.notes || '—'}
+                                        <td className="px-4 py-4">
+                                            <div className="space-y-1">
+                                                <div className="text-xs text-gray-500 font-medium">Notes</div>
+                                                <div className="text-sm text-gray-400 break-words">
+                                                    {r.check_out_notes || r.notes || '—'}
+                                                </div>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
+                        </div>
                     </div>
 
                     {/* Mobile Card Layout */}
