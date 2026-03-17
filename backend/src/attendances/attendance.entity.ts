@@ -10,6 +10,7 @@ import {
     Index,
 } from 'typeorm';
 import { Employee } from '../employees/employee.entity';
+import { AttendanceShift } from '../attendance-shifts/attendance-shift.entity';
 
 @Entity('attendances')
 export class Attendance {
@@ -29,6 +30,20 @@ export class Attendance {
     @Column({ name: 'employee_id', nullable: true })
     @Index()
     employee_id: number;
+
+    /**
+     * Shift associated with this attendance record
+     */
+    @ManyToOne(() => AttendanceShift, { eager: false, nullable: true })
+    @JoinColumn({ name: 'shift_id' })
+    shift: AttendanceShift;
+
+    /**
+     * Shift ID (foreign key)
+     */
+    @Column({ name: 'shift_id', nullable: true })
+    @Index()
+    shift_id: number;
 
     @Column({ type: 'timestamp' })
     check_in_time: Date;

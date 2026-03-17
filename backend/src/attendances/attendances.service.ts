@@ -104,6 +104,7 @@ export class AttendancesService {
 
             const attendance = new Attendance();
             attendance.employee_id = employeeId;
+            attendance.shift_id = shift.id; // Set the shift_id
             attendance.check_in_time = checkInTime;
             attendance.photo_path = photoPath ?? '';
             attendance.notes = dto.notes ?? '';
@@ -237,6 +238,7 @@ export class AttendancesService {
 
         const queryBuilder = this.attendanceRepository.createQueryBuilder('attendance')
             .leftJoinAndSelect('attendance.employee', 'employee')
+            .leftJoinAndSelect('attendance.shift', 'shift')
             .orderBy('attendance.check_in_time', 'DESC')
             .skip(skip)
             .take(limit);
@@ -260,6 +262,7 @@ export class AttendancesService {
     async findByEmployee(employeeId: number): Promise<Attendance[]> {
         return this.attendanceRepository.find({
             where: { employee_id: employeeId },
+            relations: ['employee', 'shift'],
             order: { check_in_time: 'DESC' },
         });
     }

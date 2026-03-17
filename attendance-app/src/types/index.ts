@@ -1,3 +1,5 @@
+import { Shift } from './shift';
+
 export interface Employee {
     id: number;
     name: string;
@@ -12,6 +14,7 @@ export interface Attendance {
     id: number;
     employee_id: number;
     employee: Employee;
+    shift?: Shift;
     check_in_time: string;
     check_out_time: string | null;
     latitude: number | null;

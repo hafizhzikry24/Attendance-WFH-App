@@ -1,10 +1,12 @@
 
 import { Employee } from "./employee";
+import { Shift } from "./shift";
 
 export interface Attendance {
     id: number;
     employee_id: number;
     employee: Employee;
+    shift?: Shift;
     check_in_time: string;
     photo_path: string | null;
     notes: string | null;
