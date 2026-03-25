@@ -14,6 +14,20 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
     return config;
 });
 
+// Add response interceptor to handle deleted accounts
+api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401) {
+            // Clear localStorage and redirect to login
+            localStorage.removeItem('hr_token');
+            localStorage.removeItem('hr_user');
+            window.location.href = '/login';
+        }
+        return Promise.reject(error);
+    }
+);
+
 export const authAPI = {
     login: (email: string, password: string) =>
         api.post<LoginResponse>('/auth/hr/login', { email, password }),
