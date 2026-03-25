@@ -18,12 +18,12 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         setLoading(true);
         try {
             const { data } = await authAPI.login(email, password);
-            localStorage.setItem('token', data.access_token);
-            localStorage.setItem('employee', JSON.stringify(data.employee));
+            localStorage.setItem('token', data.data.access_token);
+            localStorage.setItem('employee', JSON.stringify(data.data.employee));
             if (onLoginSuccess) {
-                onLoginSuccess(data.employee);
+                onLoginSuccess(data.data.employee);
             }
-            toast.success('✅ Login successful!');
+            toast.success('Login successful!');
             navigate('/attendance');
         } catch (err: any) {
             toast.error(err.response?.data?.message || 'Login failed. Check your credentials.');

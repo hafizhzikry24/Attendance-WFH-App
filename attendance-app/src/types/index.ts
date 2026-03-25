@@ -30,8 +30,12 @@ export interface Attendance {
 }
 
 export interface LoginResponse {
-    access_token: string;
-    employee: Employee;
+    success: boolean;
+    message: string;
+    data: {
+        access_token: string;
+        employee: Employee;
+    };
 }
 
 export interface ApiError {

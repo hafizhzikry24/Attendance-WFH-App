@@ -1,12 +1,12 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { UsersService } from '../users/users.service';
+import { EmployeesService } from '../employees/employees.service';
 
 @Injectable()
 export class AuthService {
     constructor(
-        private readonly usersService: UsersService,
+        private readonly employeesService: EmployeesService,
         private readonly jwtService: JwtService,
     ) { }
 
@@ -17,11 +17,11 @@ export class AuthService {
      * @returns The user if credentials are valid, throws UnauthorizedException otherwise
      */
     async validateUser(email: string, password: string): Promise<any> {
-        const user = await this.usersService.findByEmail(email);
-        if (!user) throw new UnauthorizedException('Invalid credentials');
-        const isMatch = await bcrypt.compare(password, user.password);
+        const employee = await this.employeesService.findByEmail(email);
+        if (!employee) throw new UnauthorizedException('Invalid credentials');
+        const isMatch = await bcrypt.compare(password, employee.password);
         if (!isMatch) throw new UnauthorizedException('Invalid credentials');
-        const { password: _, ...result } = user;
+        const { password: _, ...result } = employee;
         return result;
     }
 
