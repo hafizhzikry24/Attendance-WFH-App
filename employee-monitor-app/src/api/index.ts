@@ -16,9 +16,9 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 export const authAPI = {
     login: (email: string, password: string) =>
-        api.post<LoginResponse>('/auth/login', { email, password }),
+        api.post<LoginResponse>('/auth/hr/login', { email, password }),
     register: (dto: any) =>
-        api.post('/auth/register', dto),
+        api.post('/auth/hr/register', dto),
 };
 
 export default api;

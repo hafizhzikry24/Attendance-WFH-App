@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException, 
 import axios from 'axios';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, Between } from 'typeorm';
+import moment from 'moment';
 import { Attendance } from './attendance.entity';
 import { CreateAttendanceDto } from './dto/create-attendance.dto';
 import { SearchDto } from '../common/dto/pagination.dto';
@@ -49,21 +50,18 @@ export class AttendancesService {
         }
 
         const shift = assignment.attendanceShift;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const shiftStartDate = new Date(shift.start_date);
-        const shiftEndDate = new Date(shift.end_date);
+        const today = moment().startOf('day');
+        const shiftStartDate = moment(shift.start_date).startOf('day');
+        const shiftEndDate = moment(shift.end_date).startOf('day');
 
         // Check if today is within the shift period
-        if (today < shiftStartDate || today > shiftEndDate) {
+        if (today.isBefore(shiftStartDate) || today.isAfter(shiftEndDate)) {
             throw new BadRequestException('Your WFH attendance period is not active. Please contact HR for assistance.');
         }
 
         // Check if already checked in today
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const todayEnd = new Date();
-        todayEnd.setHours(23, 59, 59, 999);
+        const todayStart = moment().startOf('day').toDate();
+        const todayEnd = moment().endOf('day').toDate();
 
         const existingAttendance = await this.attendanceRepository.findOne({
             where: {
@@ -152,13 +150,12 @@ export class AttendancesService {
         }
 
         const shift = assignment.attendanceShift;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const shiftStartDate = new Date(shift.start_date);
-        const shiftEndDate = new Date(shift.end_date);
+        const today = moment().startOf('day');
+        const shiftStartDate = moment(shift.start_date).startOf('day');
+        const shiftEndDate = moment(shift.end_date).startOf('day');
 
-        // Check if today is within the shift period
-        if (today < shiftStartDate || today > shiftEndDate) {
+        // Check if today is within the shift period (inclusive)
+        if (today.isBefore(shiftStartDate) || today.isAfter(shiftEndDate)) {
             return {
                 hasShift: true,
                 shift: {
